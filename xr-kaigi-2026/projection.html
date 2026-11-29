@@ -14,14 +14,13 @@
 </style>
 <iframe id="screen" title="投影スライド" allow="autoplay"></iframe>
 <section id="qr" hidden><h1>スマートフォンでスライドを見る</h1><img src="join.png" alt="参加用QRコード"></section>
-<audio id="music" src="venue-bgm.m4a" loop preload="auto"></audio>
-<script src="venue-audio.js"></script>
 <script src="presenter-clips.js?v=2"></script>
 <script>
 const screenFrame = document.getElementById('screen');
 const qr = document.getElementById('qr');
 let port = null;
-let venueAudio = null;
+let selectedPage = -1;
+let selectedTrack = 0;
 
 function toggleFullscreen() {
   const action = document.fullscreenElement
@@ -32,7 +31,6 @@ function toggleFullscreen() {
 
 function handleKeys(event) {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-  venueAudio?.enable();
   if (event.key.toLowerCase() === 'f') {
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -52,12 +50,20 @@ document.addEventListener('keydown', handleKeys, true);
 screenFrame.addEventListener('load', () => {
   const deck = screenFrame.contentDocument;
   if (typeof screenFrame.contentWindow.show !== 'function') return;
-  const school = deck.querySelector('video[src="hooh-school-silent.mp4"]');
-  if (school) school.src = 'hooh-school.mp4';
-  venueAudio = createVenueAudio(deck, document.getElementById('music'));
-  for (const doc of [document, deck]) {
-    doc.addEventListener('click', venueAudio.enable, true);
+  function report(event) {
+    const slide = deck.querySelector('section.on');
+    const video = slide?.querySelectorAll('video')[selectedPage === 7 ? selectedTrack : selectedPage === 33 ? 5 : 0];
+    if (!video || (event && event.target !== video)) return;
+    const playing = !video.paused && !video.seeking && video.readyState >= 3 &&
+      event?.type !== 'waiting';
+    port?.postMessage({ type: 'media', page: selectedPage, track: selectedTrack,
+      time: video.currentTime, rate: video.playbackRate, playing });
   }
+  for (const type of ['playing','waiting','pause','seeking','seeked','timeupdate','ratechange','ended'])
+    deck.addEventListener(type, report, true);
+  deck.addEventListener('volumechange', event => {
+    if (event.target.tagName === 'VIDEO' && !event.target.muted) event.target.muted = true;
+  }, true);
   deck.addEventListener('keydown', handleKeys, true);
   if (!window.opener) return;
   const channel = new MessageChannel();
@@ -65,12 +71,19 @@ screenFrame.addEventListener('load', () => {
   port = channel.port1;
   port.onmessage = ({ data }) => {
     installPresenterClips(deck, data.clips, true);
+    selectedPage = data.page;
+    selectedTrack = data.sound?.schoolTrack ?? 0;
     screenFrame.contentWindow.show(data.page);
+    for (const video of deck.querySelectorAll('section.on video')) {
+      video.loop = true;
+      video.muted = true;
+    }
     qr.hidden = !data.qr;
-    if (data.sound) venueAudio.update(data.sound);
+    report();
   };
   window.opener.postMessage('xr-kaigi:projection-ready', location.origin, [channel.port2]);
 });
-screenFrame.src = 'deck.html';
+window.addEventListener('pagehide', () => port?.postMessage({ type: 'projection-closed' }));
+screenFrame.src = 'deck.html?v=41-history';
 </script>
 </html>
