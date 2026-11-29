@@ -6,11 +6,40 @@ function createVenueAudio(deck, music) {
   let settings = { active: false, qr: false, bgm: 0.18, video: 0.65, schoolTrack: 0 };
   let blocked = false;
 
+  function soundtrackFor(slide) {
+    const number = Number.parseInt(slide.getAttribute('aria-label'), 10);
+    if (number === 22 || number === 23) return null;
+    const index = number === 8 ? settings.schoolTrack : number === 34 ? 5 : 0;
+    return slide.querySelectorAll('video')[index];
+  }
+
+  function updateMusic() {
+    const slide = deck.querySelector('section.on');
+    if (!slide) return;
+    const track = soundtrackFor(slide);
+    const hasSoundtrack = track && !track.muted && track.volume > 0;
+    music.volume = settings.bgm;
+    if (enabled && settings.active && !settings.qr && settings.bgm > 0 && !hasSoundtrack) {
+      if (music.paused) music.play().catch(() => {});
+    } else {
+      music.pause();
+    }
+  }
+
+  deck.addEventListener('volumechange', event => {
+    const video = event.target;
+    if (video.tagName !== 'VIDEO') return;
+    const slide = video.closest('section.on');
+    if (!slide) return;
+    if (!video.muted && video !== soundtrackFor(slide)) video.muted = true;
+    updateMusic();
+  }, true);
+
   function update(next = settings) {
     settings = next;
     const slide = deck.querySelector('section.on');
     if (!slide) return;
-    const number = Number.parseInt(slide.getAttribute('aria-label'), 10);
+    const track = soundtrackFor(slide);
     const videos = [...slide.querySelectorAll('video')];
     const audible = enabled && settings.active && !settings.qr;
     const changed = slide !== previousSlide;
@@ -18,18 +47,10 @@ function createVenueAudio(deck, music) {
       previousSlide?.querySelectorAll('video').forEach(video => { video.muted = true; });
       previousSlide = slide;
     }
-    // Make room for the clip, including the intentional silence on slides 22 and 23.
-    music.volume = settings.bgm;
-    if (audible && settings.bgm > 0 && !videos.length && number !== 22 && number !== 23) {
-      if (music.paused) music.play().catch(() => {});
-    } else {
-      music.pause();
-    }
-    videos.forEach((video, index) => {
+    videos.forEach(video => {
       video.loop = true;
       const wasMuted = video.muted;
-      const unmute = audible && settings.video > 0 && number !== 22 && number !== 23 &&
-        (number !== 8 || index === settings.schoolTrack);
+      const unmute = audible && settings.video > 0 && video === track;
       video.volume = settings.video;
       video.muted = !unmute;
       if (unmute && (changed || wasMuted || blocked)) {
@@ -42,6 +63,7 @@ function createVenueAudio(deck, music) {
         });
       }
     });
+    updateMusic();
   }
 
   function enable() {
