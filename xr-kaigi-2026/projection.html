@@ -14,11 +14,14 @@
 </style>
 <iframe id="screen" title="投影スライド" allow="autoplay"></iframe>
 <section id="qr" hidden><h1>スマートフォンでスライドを見る</h1><img src="join.png" alt="参加用QRコード"></section>
-<script src="presenter-clips.js"></script>
+<audio id="music" src="venue-bgm.m4a" loop preload="auto"></audio>
+<script src="venue-audio.js"></script>
+<script src="presenter-clips.js?v=2"></script>
 <script>
 const screenFrame = document.getElementById('screen');
 const qr = document.getElementById('qr');
 let port = null;
+let venueAudio = null;
 
 function toggleFullscreen() {
   const action = document.fullscreenElement
@@ -29,6 +32,7 @@ function toggleFullscreen() {
 
 function handleKeys(event) {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  venueAudio?.enable();
   if (event.key.toLowerCase() === 'f') {
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -48,15 +52,22 @@ document.addEventListener('keydown', handleKeys, true);
 screenFrame.addEventListener('load', () => {
   const deck = screenFrame.contentDocument;
   if (typeof screenFrame.contentWindow.show !== 'function') return;
+  const school = deck.querySelector('video[src="hooh-school-silent.mp4"]');
+  if (school) school.src = 'hooh-school.mp4';
+  venueAudio = createVenueAudio(deck, document.getElementById('music'));
+  for (const doc of [document, deck]) {
+    doc.addEventListener('click', venueAudio.enable, true);
+  }
   deck.addEventListener('keydown', handleKeys, true);
   if (!window.opener) return;
   const channel = new MessageChannel();
   port?.close();
   port = channel.port1;
   port.onmessage = ({ data }) => {
-    installPresenterClips(deck, data.clips);
+    installPresenterClips(deck, data.clips, true);
     screenFrame.contentWindow.show(data.page);
     qr.hidden = !data.qr;
+    if (data.sound) venueAudio.update(data.sound);
   };
   window.opener.postMessage('xr-kaigi:projection-ready', location.origin, [channel.port2]);
 });

@@ -71,6 +71,10 @@ async function refresh() {
 function ready() {
   if (typeof frame.contentWindow.show !== 'function') return;
   count = frame.contentDocument.querySelectorAll('section').length;
+  frame.contentDocument.querySelectorAll('video').forEach(video => {
+    video.loop = true;
+    video.addEventListener('volumechange', () => { if (!video.muted) video.muted = true; });
+  });
   frame.contentDocument.addEventListener('keydown', navigate, true);
   render();
   refresh();
