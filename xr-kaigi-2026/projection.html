@@ -52,7 +52,7 @@ screenFrame.addEventListener('load', () => {
   if (typeof screenFrame.contentWindow.show !== 'function') return;
   function report(event) {
     const slide = deck.querySelector('section.on');
-    const video = slide?.querySelectorAll('video')[selectedPage === 7 ? selectedTrack : selectedPage === 33 ? 5 : 0];
+    const video = slide?.querySelectorAll('video')[selectedPage === 7 ? selectedTrack : 0];
     if (!video || (event && event.target !== video)) return;
     const playing = !video.paused && !video.seeking && video.readyState >= 3 &&
       event?.type !== 'waiting';
@@ -84,6 +84,6 @@ screenFrame.addEventListener('load', () => {
   window.opener.postMessage('xr-kaigi:projection-ready', location.origin, [channel.port2]);
 });
 window.addEventListener('pagehide', () => port?.postMessage({ type: 'projection-closed' }));
-screenFrame.src = 'deck.html?v=41-history';
+screenFrame.src = 'deck.html?v=44-live1';
 </script>
 </html>
